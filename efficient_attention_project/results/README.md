@@ -1,0 +1,1 @@
+Generated outputs from `main.py` belong in this directory. The comparison CSV, epoch histories, plots, and a short interpretation can be committed after the full intended experiment has completed and the results have been checked. Model checkpoints (`*.pt`) are ignored by Git by default. Do not fabricate or manually alter metric values.

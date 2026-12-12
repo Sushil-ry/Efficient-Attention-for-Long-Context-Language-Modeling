@@ -1,0 +1,32 @@
+[
+  {
+    "epoch": 1,
+    "train_loss": 6.164421823123742,
+    "validation_loss": 5.844347316518721,
+    "validation_perplexity": 345.2771115546157,
+    "validation_tokens": 244992,
+    "epoch_seconds": 213.877582599991,
+    "train_tokens": 2370688,
+    "train_batches": 9261
+  },
+  {
+    "epoch": 2,
+    "train_loss": 5.3100476972447,
+    "validation_loss": 5.591179581396009,
+    "validation_perplexity": 268.0516220082835,
+    "validation_tokens": 244992,
+    "epoch_seconds": 211.96918329999608,
+    "train_tokens": 2370688,
+    "train_batches": 9261
+  },
+  {
+    "epoch": 3,
+    "train_loss": 4.94386586465316,
+    "validation_loss": 5.497078226651517,
+    "validation_perplexity": 243.97804131956948,
+    "validation_tokens": 244992,
+    "epoch_seconds": 214.07492090000596,
+    "train_tokens": 2370688,
+    "train_batches": 9261
+  }
+]

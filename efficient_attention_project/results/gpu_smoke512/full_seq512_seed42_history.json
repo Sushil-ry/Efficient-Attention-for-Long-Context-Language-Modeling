@@ -1,0 +1,12 @@
+[
+  {
+    "epoch": 1,
+    "train_loss": 10.759843063354491,
+    "validation_loss": 10.625456809997559,
+    "validation_perplexity": 41169.658094187376,
+    "validation_tokens": 2048,
+    "epoch_seconds": 0.5834660999971675,
+    "train_tokens": 5120,
+    "train_batches": 5
+  }
+]

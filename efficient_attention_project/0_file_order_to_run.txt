@@ -1,0 +1,8 @@
+01_,02_,....,07_- are files which we dont need to run .
+config.py, data.py, attention.py, model.py, train.py, attention_flex.py, and model_flex.py-
+are imported automatically; do not run them separately.
+
+
+all other 1_,2_,...,11_ we need to run in terminal with specifying which attention type and other infos.
+
+

@@ -147,10 +147,3 @@ memory advantage.
 
 The project does not establish that one attention method is best for
 production-scale language models.
-
-## Before publishing
-
-Include the source files, tests, `requirements.txt`, the checked
-comparison CSV, and plots. Do not upload virtual environments,
-downloaded datasets, API keys, or temporary files. Large model
-checkpoints are not required for the code to be reproducible.

@@ -1,149 +1,288 @@
-# Efficient Attention for Long-Context Language Modeling
+# Efficient Attention for Long-Context Transformer Models
 
-This project compares different causal attention implementations in a
-small decoder-only Transformer language model. I trained the model on
-WikiText-2 and measured language-modeling performance, training time,
-inference time, and GPU memory.
+A comparative study of different causal attention implementations in a small decoder-only Transformer language model. The project investigates how full, local, hybrid, and FlexAttention implementations affect language-modelling performance, training time, inference latency, and GPU memory usage.
 
-This is an implementation and benchmarking project. It is not a
-reproduction of a published efficient-attention method. The model is
-trained from scratch; pretrained GPT-2 model weights are not used.
+The model is trained from scratch on WikiText-2. **No pretrained GPT-2 model weights are used.** The GPT-2 tokenizer is used only for tokenization.
 
-## What I compared
+## 1. Attention Mechanisms Compared
 
-I tested five configurations:
+The project evaluates five configurations:
 
-1.  Full attention using PyTorch scaled dot-product attention (SDPA)
-2.  Gather-based local attention
-3.  Gather-based hybrid local-global attention
-4.  FlexAttention local attention
-5.  FlexAttention hybrid local-global attention
+1. **Full Attention (SDPA):** Standard causal attention implemented using PyTorch's `scaled_dot_product_attention`.
+2. **Local Attention (Gather):** Each token attends to itself and a fixed window of preceding tokens.
+3. **Hybrid Attention (Gather):** Combines local attention with selected earlier global positions.
+4. **Local Attention (FlexAttention):** Local causal attention implemented using PyTorch FlexAttention.
+5. **Hybrid Attention (FlexAttention):** Hybrid local-global attention implemented using PyTorch FlexAttention.
 
-Local attention restricts each token to a fixed window of previous
-positions and itself. Hybrid attention adds selected earlier positions
-to that local window. All patterns are causal, so a token cannot attend
-to future tokens.
+All attention patterns are causal, preventing tokens from attending to future positions.
 
-## Model and data
+## 2. Model Architecture
 
--   Dataset: WikiText-2 (`wikitext-2-raw-v1`)
--   Tokenizer: GPT-2 tokenizer
--   Model: decoder-only Transformer trained from scratch
--   Model width: 128
--   Attention heads: 4
--   Transformer layers: 2
--   Batch size: 2
--   Epochs: 3
--   Context lengths: 128, 256, and 512 tokens
--   Local window: 64
--   Global stride: 64
--   Seeds: 42, 123, and 2026
+The project uses a custom decoder-only Transformer language model with the following configuration:
 
-The data pipeline tokenizes the text, inserts an end-of-text token
-between non-empty text rows, and creates fixed-length next-token
-prediction examples.
+| Component | Configuration |
+|---|---|
+| Model architecture | Decoder-only Transformer |
+| Hidden dimension | 128 |
+| Attention heads | 4 |
+| Transformer layers | 2 |
+| Feed-forward dimension | 512 |
+| Tokenizer | GPT-2 tokenizer |
+| Model initialization | Trained from scratch |
+| Batch size | 2 |
+| Training epochs | 3 |
+| Context lengths | 128, 256, 512 |
+| Local attention window | 64 |
+| Global attention stride | 64 |
 
-## Main result
+The model contains token embeddings, positional embeddings, Transformer blocks, layer normalization, and a language-modelling head. The token embedding and language-modelling head weights are tied.
 
-Across the tested context lengths, Full SDPA had the lowest measured
-training time and full-sequence inference latency. FlexAttention
-produced virtually identical test perplexity to the corresponding
-gather-based local and hybrid implementations, but it did not
-consistently make them faster.
+### Model Parameter Count
 
-The main observation is that allowing fewer query-key interactions does
-not automatically make an implementation faster. Actual performance also
-depends on the kernels, data layout, indexing and padding overhead,
-sequence length, software, and GPU.
+The parameter count varies with the context length because the positional embedding matrix depends on the sequence length.
 
-These findings apply only to this model, dataset, GPU, software
-environment, and tested context lengths. They should not be treated as a
-general ranking of attention methods.
+| Context Length | Total Parameters |
+|---:|---:|
+| 128 | 6,846,080 |
+| 256 | 6,862,464 |
+| 512 | 6,895,232 |
 
-See [the experiment analysis](docs/analysis.md).
+At a context length of 512, the model has approximately **6.9 million parameters**.
 
-## Setup
+## 3. Dataset and Experimental Setup
+
+- **Dataset:** WikiText-2 (`wikitext-2-raw-v1`)
+- **Dataset source:** Salesforce/WikiText
+- **Tokenizer:** GPT-2
+- **Prediction task:** Next-token language modelling
+- **Context lengths:** 128, 256, and 512
+- **Random seeds:** 42, 123, and 2026
+- **Training epochs:** 3
+- **Batch size:** 2
+
+The data pipeline tokenizes the text, inserts end-of-text tokens between non-empty text rows, and creates fixed-length next-token prediction examples.
+
+The complete comparison consists of:
+
+- 5 attention configurations
+- 3 context lengths
+- 3 random seeds
+
+**Total: 45 experimental runs.**
+
+## 4. Experimental Results
+
+### Training Time
+
+Full SDPA achieved the lowest average training time across the three tested context lengths.
+
+FlexAttention did not consistently outperform the corresponding gather-based implementations. Its relative performance depended on the context length.
+
+### Inference Latency
+
+Full SDPA also achieved the lowest measured full-sequence inference latency across the tested context lengths.
+
+The benchmark measures full-sequence forward-pass latency, not autoregressive token-by-token generation.
+
+### Test Perplexity
+
+The FlexAttention implementations produced matching test perplexity to their corresponding gather-based local and hybrid implementations in the recorded experiments.
+
+The results demonstrate that different attention implementations can preserve similar language-modelling behaviour while having different computational performance.
+
+### Attention Connections
+
+At a context length of 512, the number of allowed causal query-key pairs per sequence was:
+
+| Attention Type | Allowed Attention Pairs | Reduction Compared with Full Attention |
+|---|---:|---:|
+| Full | 131,328 | 0% |
+| Local | 30,752 | 76.58% |
+| Hybrid | 32,544 | 75.22% |
+
+Although local and hybrid attention substantially reduce the number of allowed attention connections, this reduction did not translate into faster execution in the measured experiments.
+
+### GPU Memory
+
+The benchmark records total peak allocated CUDA memory during inference. This includes model, input, and temporary tensor allocations; it is not an isolated measurement of attention memory.
+
+The measurements did not establish a consistent memory-efficiency advantage for the sparse implementations.
+
+## 5. Key Observations
+
+The main findings from this study are:
+
+- Full SDPA was the fastest implementation in the tested experimental setup.
+- Local and hybrid attention substantially reduced the number of allowed attention connections.
+- FlexAttention preserved the measured test perplexity of the corresponding gather-based sparse implementations.
+- FlexAttention did not consistently improve training time or inference latency.
+- Reducing theoretical attention complexity does not automatically guarantee faster execution.
+
+Actual performance depends on implementation details, kernel behaviour, indexing and padding overhead, sequence length, hardware, and software environment.
+
+These findings are specific to the model, dataset, hardware, and configurations tested in this project. They should not be interpreted as a general ranking of attention mechanisms.
+
+## 6. Project Structure
+
+```text
+Efficient-Attention-for-Long-Context-Language-Modeling/
+│
+├── README.md
+│
+└── efficient_attention_project/
+    │
+    ├── 01_config.py
+    ├── 02_data.py
+    ├── 03_attention.py
+    ├── 04_model.py
+    ├── 05_attention_flex.py
+    ├── 06_model_flex.py
+    ├── 07_train.py
+    │
+    ├── 0_file_order_to_run.txt
+    ├── 1_test_attention.py
+    ├── 2_test_flex_compatibility.py
+    ├── 3_test_attention_flex.py
+    ├── 4_test_model_flex.py
+    ├── 5_experiment.py
+    ├── 6_experiment_compare.py
+    ├── 7_benchmark_sdpa_vs_flex.py
+    ├── 8_benchmark_local_vs_flex_local.py
+    ├── 9_benchmark_hybrid_vs_flex_hybrid.py
+    ├── 10_pytorch_profiler.py
+    ├── 11_plot_results.py
+    │
+    ├── analysis.md
+    ├── CV_PROJECT_DESCRIPTION.md
+    ├── EXPERIMENT_REPORT_TEMPLATE.md
+    ├── VERIFICATION.md
+    ├── requirements.txt
+    │
+    └── results/
+```
+
+The numbered Python files from `01_config.py` to `07_train.py` are modules imported by the experiment scripts. They should not be executed individually.
+
+The numbered scripts from `1_test_attention.py` onwards contain tests, experiments, benchmarks, and plotting utilities.
+
+## 7. Installation
 
 Python 3.10 or newer is recommended.
 
-``` bash
+Clone the repository:
+
+```bash
+git clone https://github.com/Sushil-ry/Efficient-Attention-for-Long-Context-Language-Modeling.git
+cd Efficient-Attention-for-Long-Context-Language-Modeling/efficient_attention_project
+```
+
+Create and activate a virtual environment:
+
+```bash
 python -m venv .venv
+```
 
-# Windows PowerShell
+Windows PowerShell:
+
+```powershell
 .venv\Scripts\Activate.ps1
+```
 
-# macOS/Linux
+Linux/macOS:
+
+```bash
 source .venv/bin/activate
+```
 
+Install the dependencies:
+
+```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-The first run downloads WikiText-2 and the tokenizer. Internet access is
-needed for that download.
+**PyTorch requirement:** The FlexAttention implementation uses `torch.nn.attention.flex_attention`. Use a PyTorch version that provides this API (PyTorch 2.5 or newer) and install a build compatible with your CUDA environment. The `torch>=2.1.0` lower bound in the original requirements file should be updated to reflect this requirement.
 
-## Running the experiments
+The first run downloads the WikiText-2 dataset and GPT-2 tokenizer. Internet access is required for these downloads.
 
-Run the default experiment:
+## 8. Running the Experiments
 
-``` bash
-python main.py
+Run the following commands from inside the `efficient_attention_project` directory.
+
+### A. Run a Smoke Test
+
+A short smoke test checks whether the experiment pipeline executes:
+
+```bash
+python 6_experiment_compare.py --mode smoke
 ```
 
-Run a short smoke test to check that the pipeline executes:
+The smoke mode uses a shortened configuration and is intended for verification, not final reporting.
 
-``` bash
-python main.py --seq-lengths 64 --epochs 1 --batch-size 2 --max-train-batches 5 --max-eval-batches 2
+### B. Run the Complete Five-Configuration Comparison
+
+```bash
+python 6_experiment_compare.py --mode full --seq-lengths 128 256 512 --epochs 3 --batch-size 2 --seeds 42 123 2026
 ```
 
-Do not use smoke-test metrics as final experimental results.
+This runs all five attention configurations across the three context lengths and three random seeds.
 
-Run the comparison with three seeds:
+The comparison CSV is saved by default to:
 
-``` bash
-python main.py --seq-lengths 128 256 512 --epochs 3 --batch-size 2 --seeds 42 123 2026
+```text
+results/compare_full/comparison.csv
 ```
 
-Generate plots:
+The experiment also saves implementation-specific outputs and training histories.
 
-``` bash
-python plot_results.py --input results/comparison.csv --output-dir results/plots
+**Note:** The complete FlexAttention comparison requires a compatible CUDA-enabled PyTorch environment and NVIDIA GPU.
+
+### C. Generate Result Plots
+
+```bash
+python 11_plot_results.py --input results/compare_full/comparison.csv --output-dir results/compare_full/plots
 ```
 
-Run tests:
+The generated plots are saved in the specified output directory.
 
-``` bash
-pytest -q
+### D. Run Individual Tests
+
+For example:
+
+```bash
+python 1_test_attention.py
+python 2_test_flex_compatibility.py
+python 3_test_attention_flex.py
+python 4_test_model_flex.py
 ```
 
-Check the command-line options supported by your current scripts with
-`python main.py --help` and `python plot_results.py --help`.
+These scripts are useful for checking the attention implementations and FlexAttention compatibility before running the complete comparison.
 
-## Results
+## 9. Limitations
 
-The analysis reports 45 runs: five configurations, three context
-lengths, and three seeds. It includes test perplexity, training time,
-inference latency, and GPU memory measurements.
+- WikiText-2 is the only dataset used.
+- The Transformer is relatively small and trained from scratch.
+- The maximum context length tested is 512 tokens.
+- Experiments were conducted on one GPU and one software environment.
+- Only three random seeds were used per configuration.
+- Inference benchmarking measures full-sequence forward passes, not autoregressive generation with a KV cache.
+- GPU memory measurements represent total peak allocated memory, not attention-only memory.
+- Gather-based sparse attention introduces indexing and padding overhead.
+- The experiments do not establish statistical significance or general performance across other models and hardware.
 
-The inference benchmark measures a full-sequence forward pass. It does
-not measure token-by-token generation or KV-cache performance.
+The project does not establish that one attention mechanism is universally better or suitable for production-scale language models.
 
-The memory figures are total peak allocated CUDA memory during the
-benchmark, not attention-only memory. The measurements at context length
-128 varied substantially, so they should not be used to claim a clear
-memory advantage.
+## 10. Future Work
 
-## Limitations
+Possible extensions include:
 
--   WikiText-2 is a relatively small language-modeling dataset.
--   The model is small and trained from scratch.
--   The largest tested context length is 512 tokens.
--   The experiments were run on one GPU.
--   There were three seeds per configuration.
--   The benchmark measures full-sequence forward passes, not
-    autoregressive generation with a KV cache.
--   Gather-based sparse attention has indexing and padding overhead;
-    theoretical sparsity does not guarantee faster execution.
+- Testing longer context lengths, such as 1,024 and 2,048 tokens.
+- Evaluating additional efficient attention mechanisms.
+- Benchmarking autoregressive generation with KV caching.
+- Improving memory profiling and measurement consistency.
+- Evaluating the implementations on additional GPUs.
+- Testing larger Transformer architectures and datasets.
 
-The project does not establish that one attention method is best for
-production-scale language models.
+---
+
+**Technologies:** Python · PyTorch · Transformers · Hugging Face Datasets · CUDA · FlexAttention · NumPy · Pandas · Matplotlib

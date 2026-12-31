@@ -192,12 +192,14 @@ for seq_len in SEQ_LENGTHS:
     # Speedup calculation
     # --------------------------------------------------------
 
-    speedup = sdpa_time / flex_time
+  speedup = flex_time / sdpa_time
 
-    if speedup > 1:
-        print(f"SDPA is {speedup:.3f}x faster")
-    else:
-        print(f"FlexAttention is {1/speedup:.3f}x faster")
+if speedup > 1:
+    print(f"SDPA is {speedup:.3f}x faster")
+elif speedup < 1:
+    print(f"FlexAttention is {1/speedup:.3f}x faster")
+else:
+    print("Equal latency")
 
     # --------------------------------------------------------
     # Store results
